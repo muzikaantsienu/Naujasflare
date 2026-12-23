@@ -21,18 +21,18 @@ async function proxy(url) {
   if (target.protocol !== 'https:' || !ALLOW.has(target.hostname)) return text('Šaltinis neleidžiamas', 403);
 
   const big = /\.zip$|\/gtfs\/?$|gtfs/i.test(target.pathname);   // GTFS archyvai
-  const ttl = big ? 6 * 3600 : 8;                                 // GPS – 8 s, GTFS – 6 val.
+  const ttl = big ? 3600 : 8;                                     // GTFS – 1 val., GPS – 8 s
   let up;
   try {
     up = await fetch(target.toString(), {
-      headers: { 'user-agent': 'vilnius-transportas/3.0 (cloudflare)' },
+      headers: { 'user-agent': 'vilnius-transportas/3.1 (cloudflare)' },
       cf: { cacheTtl: ttl, cacheEverything: true },
     });
   } catch (e) { return text('Šaltinis nepasiekiamas: ' + e.message, 502); }
 
   const h = new Headers();
   const ct = up.headers.get('content-type'); if (ct) h.set('content-type', ct);
-  h.set('cache-control', big ? 'public, max-age=3600' : 'no-store');
+  h.set('cache-control', big && up.ok ? 'public, max-age=1800' : 'no-store');
   h.set('access-control-allow-origin', '*');
   return new Response(up.body, { status: up.status, headers: h });
 }
