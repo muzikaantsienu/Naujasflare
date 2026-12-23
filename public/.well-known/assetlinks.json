@@ -1,8 +1,0 @@
-[{
-  "relation": ["delegate_permission/common.handle_all_urls"],
-  "target": {
-    "namespace": "android_app",
-    "package_name": "dev.workers.matas_zaleckis.naujasflare.twa",
-    "sha256_cert_fingerprints": ["D7:40:F6:00:77:AF:BF:F9:35:44:10:60:64:C2:7F:BD:45:CC:99:89:9D:AC:E9:40:15:6F:A6:E5:14:51:25:91"]
-  }
-}]
