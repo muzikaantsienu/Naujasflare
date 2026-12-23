@@ -1,0 +1,40 @@
+// Cloudflare Worker: /proxy?u=<https adresas> (tarpininkas), visa kita – statiniai failai iš public/
+const ALLOW = new Set([
+  'stops.lt', 'www.stops.lt',
+  'files.mobilitydatabase.org',
+  'visimarsrutai.lt', 'www.visimarsrutai.lt',
+  'trcapi.dutrys.com',
+  'jbb.ghsq.de',
+]);
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/proxy') return proxy(url);
+    return env.ASSETS.fetch(request);
+  },
+};
+
+async function proxy(url) {
+  let target;
+  try { target = new URL(url.searchParams.get('u')); } catch (e) { return text('Trūksta arba blogas u parametras', 400); }
+  if (target.protocol !== 'https:' || !ALLOW.has(target.hostname)) return text('Šaltinis neleidžiamas', 403);
+
+  const big = /\.zip$|\/gtfs\/?$|gtfs/i.test(target.pathname);   // GTFS archyvai
+  const ttl = big ? 6 * 3600 : 8;                                 // GPS – 8 s, GTFS – 6 val.
+  let up;
+  try {
+    up = await fetch(target.toString(), {
+      headers: { 'user-agent': 'vilnius-transportas/3.0 (cloudflare)' },
+      cf: { cacheTtl: ttl, cacheEverything: true },
+    });
+  } catch (e) { return text('Šaltinis nepasiekiamas: ' + e.message, 502); }
+
+  const h = new Headers();
+  const ct = up.headers.get('content-type'); if (ct) h.set('content-type', ct);
+  h.set('cache-control', big ? 'public, max-age=3600' : 'no-store');
+  h.set('access-control-allow-origin', '*');
+  return new Response(up.body, { status: up.status, headers: h });
+}
+
+const text = (m, s) => new Response(m, { status: s, headers: { 'content-type': 'text/plain; charset=utf-8' } });
