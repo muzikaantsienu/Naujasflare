@@ -11,6 +11,8 @@
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--solid:#171b22;--card:rgba(23,27,34,.86);--bg2:#242933;--tx:#eef1f5;--mu:#98a1ae;--bd:#2b313b;--bus:#5b9bff;--tro:#ff6a5e;--ok:#34d399;--sh:0 10px 34px rgba(0,0,0,.55)}}
 *{box-sizing:border-box}html,body{height:100%;margin:0}body{font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx);-webkit-font-smoothing:antialiased}
 #map{position:fixed;inset:0}
+.tdark{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+.leaflet-control-layers{font-size:15px;color:#111}.leaflet-control-layers label{margin:6px 0}
 #bar,#p{background:var(--card);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:var(--sh);border:1px solid var(--bd)}
 #bar{position:fixed;z-index:1000;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);max-width:520px;margin:auto;border-radius:18px;padding:8px}
 @media (min-width:800px){#bar{left:10px;margin:0;width:380px}}
@@ -270,7 +272,18 @@ window.fetch=async(u,o)=>{if(typeof u!=='string'||!u.startsWith('/api/'))return 
 const $=s=>document.querySelector(s),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let V=[],ST=[],SX={},RT=[],sel=null,follow=0,on={A:1,T:1,M:1,R:1,S:1},rf=null,fitted=0,cur=null,tripCache={};
 const M=new Map(),map=L.map('map',{zoomControl:false,preferCanvas:true}).setView([54.6872,25.2797],12);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+/* žemėlapio stiliai */
+const OSM='https://tile.openstreetmap.org/{z}/{x}/{y}.png',OSMA='© OpenStreetMap';
+const BASE={'☀️ Šviesus':L.tileLayer(OSM,{maxZoom:19,attribution:OSMA}),
+ '🌙 Tamsus':L.tileLayer(OSM,{maxZoom:19,attribution:OSMA,className:'tdark'}),
+ '🛰️ Palydovas':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:18,attribution:'Tiles © Esri'}),
+ '⛰️ Reljefas':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:17,attribution:'© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'})};
+let mapStyle='☀️ Šviesus';try{const x=localStorage.getItem('map');if(BASE[x])mapStyle=x}catch(e){}
+BASE[mapStyle].addTo(map);
+const lc=L.control.layers(BASE,null,{position:'topright'}).addTo(map);
+map.on('baselayerchange',e=>{try{localStorage.setItem('map',e.name)}catch(x){}});
+const placeLc=()=>{const b=document.getElementById('bar');lc.getContainer().style.marginTop=(b.offsetTop+b.offsetHeight+8)+'px'};
+addEventListener('resize',placeLc);new ResizeObserver(placeLc).observe(document.getElementById('bar'));
 const sg=L.layerGroup().addTo(map),rl=L.layerGroup().addTo(map),lg=L.layerGroup().addTo(map),me=L.layerGroup().addTo(map);
 const api=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};
 const today=()=>new Date().toLocaleDateString('sv',{timeZone:'Europe/Vilnius'});
