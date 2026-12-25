@@ -530,8 +530,17 @@ live();setInterval(live,10000);init();
 /* meniu: atnaujinimas ir įdiegimo instrukcijos */
 const steps=a=>'<ol style="padding-left:20px">'+a.map(t=>`<li style="margin:6px 0">${t}</li>`).join('')+'</ol>';
 const sec=(t,h)=>`<details class="gr"><summary><b>${t}</b></summary>${h}</details>`;
+function openNear(_fromBack){if(!_fromBack)navStack=[openMenu];pushNav(()=>openNear(true));sel=null;cur=null;rf=null;follow=0;rl.clearLayers();
+ const head=`<div class="top">${navStack.length>1?'<button class="bk" data-a="back">← Atgal</button>':''}<div class="dest">📍 Artimiausi<small>Atstumas tiesia linija. Atnaujinama atidarius iš naujo.</small></div>${X}</div>`;
+ const show=(y,x)=>{const here=L.latLng(y,x),a=V.map(v=>({v,d:here.distanceTo([v.y,v.x])})).sort((p,q)=>p.d-q.d).slice(0,20);
+  panel(head+(a.map(({v,d})=>`<div class="sr" data-a="veh" data-v="${E(key(v))}"><span class="pill ${v.t}${gg(v.r)}">${E(v.r)}</span><span style="flex:1">→ ${E(v.h)}<br><small class="mu">#${E(v.n)}${parkas(v.t,v.n)?' · '+parkas(v.t,v.n):''}</small></span><b>${d<1000?Math.round(d/10)*10+' m':(d/1000).toFixed(1)+' km'}</b></div>`).join('')||'<div class="mu">Transporto duomenys dar kraunami.</div>'));draw()};
+ if(meDot){const p=meDot.getLatLng();show(p.lat,p.lng);return}
+ panel(head+'<div class="mu">Nustatoma vieta…</div>');const fail=()=>{if($('#p').className!='h'&&navStack.length)panel(head+'<div class="mu">Vietos nustatyti nepavyko. Leiskite naršyklei naudoti vietą.</div>')};
+ if(!navigator.geolocation)return fail();
+ const mark=navStack.length;navigator.geolocation.getCurrentPosition(p=>{showMe(p.coords.latitude,p.coords.longitude);if(navStack.length==mark&&$('#p').textContent.includes('Nustatoma vieta'))show(p.coords.latitude,p.coords.longitude)},fail,{enableHighAccuracy:true,timeout:10000})}
 function openMenu(){sel=null;cur=null;rf=null;follow=0;navStack=[];rl.clearLayers();draw();
  panel(`<div class="top"><div class="dest">Meniu</div>${X}</div>
+ <div class="row"><button class="chip sel" id="near">📍 Artimiausi</button></div>
  <div class="row"><button class="chip sel" id="ml">⏱ Vėlavimai</button></div>
  <div class="row"><button class="chip sel" id="mdl">🚍 Modeliai</button></div>
  <div class="row"><button class="chip sel" id="an">📊 Šios dienos analitika</button></div>
@@ -540,7 +549,7 @@ function openMenu(){sel=null;cur=null;rf=null;follow=0;navStack=[];rl.clearLayer
  ${sec('📦 Android programėlė (APK)',`<div class="row"><a class="chip sel" style="text-decoration:none" href="/vlntransportas.apk" download>⬇ Atsisiųsti APK</a></div>`+steps(['Atsisiųskite failą.','Atidarykite jį (pranešimuose arba aplanke „Atsisiuntimai“).','Jei telefonas paprašys, leiskite diegti iš šio šaltinio.','Paspauskite „Įdiegti“.']))}
  ${sec('🌐 Android: svetainė kaip programėlė',steps(['Atidarykite svetainę naršyklėje <b>Chrome</b>.','Paspauskite <b>⋮</b> viršuje dešinėje.','Pasirinkite „Įdiegti programėlę“ arba „Pridėti prie pagrindinio ekrano“.','Patvirtinkite.']))}
  ${sec('🍏 iPhone (iOS): svetainė kaip programėlė',steps(['Atidarykite svetainę naršyklėje <b>Safari</b>.','Paspauskite <b>Bendrinti</b> (kvadratėlis su rodykle).','Pasirinkite „Į pradžios ekraną“.','Paspauskite „Pridėti“.'])+'<div class="mu">APK failas iPhone telefone neveikia.</div>')}`);
- $('#an').onclick=openStats;$('#mdl').onclick=()=>openModels();$('#ml').onclick=()=>openLate();
+ $('#an').onclick=openStats;$('#mdl').onclick=()=>openModels();$('#near').onclick=()=>openNear();$('#ml').onclick=()=>openLate();
  $('#upd').onclick=async e=>{if(!navigator.onLine){alert('Nėra interneto ryšio');return}e.target.textContent='Atnaujinama…';
   try{for(const k of await caches.keys())await caches.delete(k);const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(err){}
   location.reload()}}
