@@ -189,6 +189,17 @@ function api(url) {
     }
     return { body: out.sort((a, b) => a[0] - b[0]) };
   }
+  if (p === '/api/blocks') {
+    const S = services(D, q.get('date')), g = {};
+    D.trips.forEach((T, ti) => {
+      if (!S.has(T.s) || D.tS[ti] < 0) return;
+      const m = GR.exec(T.id), n = m ? m[2] : '—', r = D.routes[T.r] || [], k = T.r + '|' + n;
+      const a = D.tS[ti], z = D.tE[ti] - 1;
+      (g[k] = g[k] || { rid: T.r, r: r[1], rt: r[3], name: r[2], n, t: [] }).t.push([D.sC[a], D.sC[z], D.stops[D.sB[a]][2], D.stops[D.sB[z]][2], T.id]);
+    });
+    const out = Object.values(g); out.forEach(b => b.t.sort((x, y) => x[0] - y[0]));
+    return { body: out };
+  }
   if (p === '/api/grafikai') {
     const S = services(D, q.get('date') || new Date().toISOString().slice(0, 10)), g = {};
     for (const ti of D.rTrips[q.get('id')] || []) {
@@ -538,9 +549,33 @@ function openNear(_fromBack){if(!_fromBack)navStack=[openMenu];pushNav(()=>openN
  panel(head+'<div class="mu">Nustatoma vieta…</div>');const fail=()=>{if($('#p').className!='h'&&navStack.length)panel(head+'<div class="mu">Vietos nustatyti nepavyko. Leiskite naršyklei naudoti vietą.</div>')};
  if(!navigator.geolocation)return fail();
  const mark=navStack.length;navigator.geolocation.getCurrentPosition(p=>{showMe(p.coords.latitude,p.coords.longitude);if(navStack.length==mark&&$('#p').textContent.includes('Nustatoma vieta'))show(p.coords.latitude,p.coords.longitude)},fail,{enableHighAccuracy:true,timeout:10000})}
+let GB={},GD=0,GON=true,GQ='';
+const gBase=()=>nowSec()<14400?-1:0,gNow=()=>nowSec()+(gBase()?86400:0),nowSec=()=>{const a=new Date().toLocaleTimeString('sv',{timeZone:'Europe/Vilnius'}).split(':');return a[0]*3600+a[1]*60+ +a[2]};
+const gDate=()=>new Date(Date.parse(today()+'T12:00:00Z')+(gBase()+GD)*864e5).toISOString().slice(0,10);
+const gRun=b=>!GD&&gNow()>=b.t[0][0]&&gNow()<=b.t[b.t.length-1][1];
+const gVeh=b=>{if(!gRun(b))return null;const t=b.t.find(x=>x[1]>=gNow()),m=t&&matchVeh(b.r,t[4],{});return m?m.v:null};
+const gHead=(title,sub)=>`<div class="top">${navStack.length>1?'<button class="bk" data-a="back">← Atgal</button>':''}<div class="dest">${title}<small>${sub}</small></div>${X}</div>`;
+async function gData(){const d=gDate();if(!GB[d]){const x=await api('/api/blocks?date='+d);GB[d]=x}return GB[d]}
+async function openG(_fromBack){if(!_fromBack){navStack=[openMenu];GD=0;GQ=''}pushNav(()=>openG(true));sel=null;cur=null;rf=null;follow=0;rl.clearLayers();draw();
+ panel(gHead('🗓 Grafikai',gDate())+`<div class="row"><button class="chip sel" id="gp">‹ Vakar</button><button class="chip sel" id="gn">Kita diena ›</button><button class="chip${GON?' sel':''}" id="go">Tik važiuojantys</button></div><input id="gq" type="search" placeholder="Maršrutas arba garažo nr." value="${E(GQ)}"><div id="gl" class="mu">Kraunama…</div>`);
+ const mine=navStack.length,re=()=>{navStack.pop();openG(true)};
+ $('#gp').onclick=()=>{GD--;re()};$('#gn').onclick=()=>{GD++;re()};$('#go').onclick=()=>{GON=!GON;re()};
+ let B;try{B=await gData()}catch(e){if($('#gl'))$('#gl').textContent='Tvarkaraščiai dar kraunami, bandykite po kelių sekundžių.';return}
+ const list=()=>{if(!$('#gl')||navStack.length!=mine)return;const R={};for(const b of B){const o=R[b.rid]=R[b.rid]||{b,all:0,on:0,v:[]};o.all++;if(gRun(b))o.on++;const v=gVeh(b);if(v)o.v.push(String(v.n))}
+  const q=GQ.trim().toLowerCase();$('#gl').className='';$('#gl').innerHTML=Object.values(R).filter(o=>(!GON||GD||o.on)&&(!q||String(o.b.r).toLowerCase()==q||o.v.includes(q))).sort((a,b)=>nat(a.b.r,b.b.r)).map(o=>`<div class="sr" data-r="${E(o.b.rid)}"><span class="pill ${o.b.rt==3?'A':'T'}${gg(o.b.r)}">${E(o.b.r)}</span><span style="flex:1">${GD?o.all+' grafikai':o.on+' iš '+o.all+' grafikų kelyje'}<br><small class="mu">${E(o.b.name)}</small></span></div>`).join('')||'<div class="mu">Nieko nerasta.</div>';
+  $('#gl').querySelectorAll('[data-r]').forEach(el=>el.onclick=()=>openGR(el.dataset.r))};
+ $('#gq').oninput=e=>{GQ=e.target.value;list()};list()}
+function openGR(rid,_fromBack){pushNav(()=>openGR(rid,true));const a=(GB[gDate()]||[]).filter(b=>b.rid==rid&&(!GON||GD||gRun(b))).sort((x,y)=>nat(x.n,y.n));
+ panel(gHead(E((a[0]||{}).r||''),E((a[0]||{}).name||'')+' · '+gDate())+(a.map((b,i)=>{const v=gVeh(b);return`<div class="sr" data-i="${i}"><span class="pill A">${v?E(v.n):'—'}</span><span style="flex:1"><b>${E(b.n)} grafikas</b><br><small class="mu">${tm(b.t[0][0])}–${tm(b.t[b.t.length-1][1])} · reisų: ${b.t.length}${v&&parkas(v.t,v.n)?' · '+parkas(v.t,v.n):''}</small></span></div>`}).join('')||'<div class="mu">Šiuo metu važiuojančių grafikų nėra.</div>'));
+ $('#pc').querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>openGB(a[el.dataset.i]))}
+function openGB(b,_fromBack){pushNav(()=>openGB(b,true));const v=gVeh(b),now=gNow();
+ const rows=b.t.map((t,i)=>{const w=i?Math.round((t[0]-b.t[i-1][1])/60):0,cr=!GD&&now>=t[0]&&now<=t[1];
+  return(i?`<div class="mu" style="text-align:center;margin:6px 0${w>=20?';color:#d98a00;font-weight:700':''}">${w>=20?'☕ ':''}Atstova ${w} min</div>`:'')+`<div class="sr" data-a="trip" data-v="${E(t[4])}"${cr?' style="background:rgba(0,170,140,.18)"':''}><span style="flex:1"><b>${tm(t[0])}–${tm(t[1])}</b>${cr?' · dabar kelyje':''}<br><small class="mu">${E(t[2])} → ${E(t[3])}</small></span><small>${Math.round((t[1]-t[0])/60)} min</small></div>`}).join('');
+ panel(gHead(E(b.r)+' · '+E(b.n)+' grafikas',`${gDate()} · reisų: ${b.t.length}${v?' · #'+E(v.n):''}`)+rows)}
 function openMenu(){sel=null;cur=null;rf=null;follow=0;navStack=[];rl.clearLayers();draw();
  panel(`<div class="top"><div class="dest">Meniu</div>${X}</div>
  <div class="row"><button class="chip sel" id="near">📍 Artimiausi</button></div>
+ <div class="row"><button class="chip sel" id="gr">🗓 Grafikai</button></div>
  <div class="row"><button class="chip sel" id="ml">⏱ Vėlavimai</button></div>
  <div class="row"><button class="chip sel" id="mdl">🚍 Modeliai</button></div>
  <div class="row"><button class="chip sel" id="an">📊 Šios dienos analitika</button></div>
@@ -549,7 +584,7 @@ function openMenu(){sel=null;cur=null;rf=null;follow=0;navStack=[];rl.clearLayer
  ${sec('📦 Android programėlė (APK)',`<div class="row"><a class="chip sel" style="text-decoration:none" href="/vlntransportas.apk" download>⬇ Atsisiųsti APK</a></div>`+steps(['Atsisiųskite failą.','Atidarykite jį (pranešimuose arba aplanke „Atsisiuntimai“).','Jei telefonas paprašys, leiskite diegti iš šio šaltinio.','Paspauskite „Įdiegti“.']))}
  ${sec('🌐 Android: svetainė kaip programėlė',steps(['Atidarykite svetainę naršyklėje <b>Chrome</b>.','Paspauskite <b>⋮</b> viršuje dešinėje.','Pasirinkite „Įdiegti programėlę“ arba „Pridėti prie pagrindinio ekrano“.','Patvirtinkite.']))}
  ${sec('🍏 iPhone (iOS): svetainė kaip programėlė',steps(['Atidarykite svetainę naršyklėje <b>Safari</b>.','Paspauskite <b>Bendrinti</b> (kvadratėlis su rodykle).','Pasirinkite „Į pradžios ekraną“.','Paspauskite „Pridėti“.'])+'<div class="mu">APK failas iPhone telefone neveikia.</div>')}`);
- $('#an').onclick=openStats;$('#mdl').onclick=()=>openModels();$('#near').onclick=()=>openNear();$('#ml').onclick=()=>openLate();
+ $('#an').onclick=openStats;$('#mdl').onclick=()=>openModels();$('#near').onclick=()=>openNear();$('#gr').onclick=()=>openG();$('#ml').onclick=()=>openLate();
  $('#upd').onclick=async e=>{if(!navigator.onLine){alert('Nėra interneto ryšio');return}e.target.textContent='Atnaujinama…';
   try{for(const k of await caches.keys())await caches.delete(k);const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(err){}
   location.reload()}}
