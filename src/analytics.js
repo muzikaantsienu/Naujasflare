@@ -30,6 +30,36 @@ async function load(db, day) {
   const row = await db.prepare('SELECT day, data FROM a WHERE id = 1').first();
   return row && row.day === day ? JSON.parse(row.data) : { since: null, last: null, v: {}, r: {} };
 }
+// reiso faktas: mašina buvo prie trasos pradžios, o po kurio laiko pasiekė tos pačios trasos galą
+const END = 250, MIN_TRIP = 300; // metrai ir sekundės
+export function trip(v, path, route, lat, lon, sec) {
+  const y = lat * 1e5, x = lon * 1e5;
+  const near = (a, b) => Math.hypot((y - a) * 1.112, (x - b) * 0.65) <= END;
+  if (v.sr !== route) { v.sr = route; v.st = {}; }
+  const done = path.some((s, i) => v.st[i] != null && sec - v.st[i] >= MIN_TRIP && near(s[s.length - 2], s[s.length - 1]));
+  if (done) { (v.tr || (v.tr = [])).push([sec, route]); v.st = {}; }
+  path.forEach((s, i) => { if (near(s[0], s[1])) v.st[i] = sec; });
+}
+// visų mašinų šios dienos įvykdyti reisai (viena eilutė iš bazės)
+export async function facts(env) {
+  await table(env.DB);
+  const S = await load(env.DB, clock().day), v = {};
+  for (const k in S.v) if (S.v[k].tr) v[k] = S.v[k].tr;
+  return { since: S.tsince ?? null, v };
+}
+// darbo žurnalas: viena eilutė per dieną, { mašina: { "maršrutas|grafikas": [pirmas, paskutinis] } }, saugoma 7 dienas
+const jour = db => db.prepare('CREATE TABLE IF NOT EXISTS j (day TEXT PRIMARY KEY, data TEXT)').run();
+const weekAgo = day => new Date(Date.parse(day + 'T12:00:00Z') - 6 * 864e5).toISOString().slice(0, 10);
+export const grafikas = id => (/^[AT].+-(\d+)-\d+-\d{6}-[a-z0-9]+-\d{4}$/i.exec(id || '') || [])[1] || '';
+export function note(J, key, route, gr, sec) {
+  const m = J[key] || (J[key] = {}), id = route + '|' + gr;
+  if (m[id]) m[id][1] = sec; else m[id] = [sec, sec];
+}
+export async function journal(env) {
+  await jour(env.DB);
+  const { results } = await env.DB.prepare('SELECT day, data FROM j WHERE day >= ? ORDER BY day DESC').bind(weekAgo(clock().day)).all();
+  return results.map(x => ({ day: x.day, v: JSON.parse(x.data) }));
+}
 export async function collect(env) {
   const res = await fetch('https://stops.lt/vilnius/gps_full.txt', { headers: { 'user-agent': 'vilnius-transportas/3.1 (cloudflare)' } });
   if (!res.ok) throw new Error('GPS HTTP ' + res.status);
@@ -39,6 +69,9 @@ export async function collect(env) {
   if (Math.min(T, R, N, D, W, X, Y) < 0) throw new Error('Pasikeitė GPS failo stulpeliai');
   const { day, sec } = clock();
   await table(env.DB);
+  const G = col('ReisoIdGTFS');
+  await jour(env.DB);
+  const jr = await env.DB.prepare('SELECT data FROM j WHERE day = ?').bind(day).first(), J = jr ? JSON.parse(jr.data) : {};
   const S = await load(env.DB, day), P = {};
   for (let i = 1; i < lines.length; i++) {
     const c = lines[i].split(',');
@@ -49,9 +82,11 @@ export async function collect(env) {
     const t = (c[T] || '')[0] === 'T' ? 'T' : 'A', key = t + c[N];
     const v = S.v[key] || (S.v[key] = { t, n: c[N], late: null, early: null });
     const path = SHAPES[t + '|' + c[R]];
+    note(J, key, c[R], G < 0 ? '' : grafikas(c[G]), sec);
     let x = +c[X], y = +c[Y];
     if (x > 1000) { x /= 1e6; y /= 1e6; }
     if (x && y) P[key] = [+y.toFixed(5), +x.toFixed(5), c[R]];
+    if (path && x && y) trip(v, path, c[R], y, x, sec);
     if (path && x && y && !(v.o && v.o.w === w)) { // tas pats matavimas neskaičiuojamas du kartus
       const m = Math.round(distance(path, y, x));
       if (m <= LIMIT) v.o = null;
@@ -75,7 +110,11 @@ export async function collect(env) {
     env.DB.prepare('DELETE FROM h WHERE day < ?').bind(day),
     env.DB.prepare('INSERT OR REPLACE INTO h (day, m, data) VALUES (?, ?, ?)').bind(day, Math.floor(sec / 60), JSON.stringify(P)),
   ]);
-  S.since = S.since ?? sec; S.last = sec;
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM j WHERE day < ?').bind(weekAgo(day)),
+    env.DB.prepare('INSERT OR REPLACE INTO j (day, data) VALUES (?, ?)').bind(day, JSON.stringify(J)),
+  ]);
+  S.since = S.since ?? sec; S.tsince = S.tsince ?? sec; S.last = sec;
   await env.DB.prepare('INSERT OR REPLACE INTO a (id, day, data) VALUES (1, ?, ?)').bind(day, JSON.stringify(S)).run();
 }
 const hist = db => db.prepare('CREATE TABLE IF NOT EXISTS h (day TEXT, m INTEGER, data TEXT, PRIMARY KEY (day, m))').run();
