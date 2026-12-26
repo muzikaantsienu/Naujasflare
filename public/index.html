@@ -58,7 +58,7 @@ details.gr{border-bottom:1px solid var(--bd)}details.gr>summary{padding:10px 2px
 </style></head><body>
 <div id="map"></div>
 <div id="bar"><div class="in"><input id="q" type="search" placeholder="Maršrutas, stotelė, numeris, modelis…" autocomplete="off"><button class="ib" id="tt" title="Visi tvarkaraščiai">📋</button><button class="ib" id="loc" title="Stotelės šalia manęs">📍</button><button class="ib" id="fv" title="Mėgstamos stotelės">⭐</button><button class="ib" id="lv" title="Vėlavimai" style="display:none">⏱</button><button class="ib" id="mn" title="Meniu">☰</button></div><div id="sug"></div>
-<div class="row"><button class="chip on A" id="cA">Autobusai</button><button class="chip on T" id="cT">Troleibusai</button><button class="chip on M" id="cM">Tarpmiestiniai</button><button class="chip on R" id="cR">Regioniniai</button><button class="chip on S" id="cS">Stotelės</button><button class="chip" id="cW" style="display:none"></button><span id="st">Kraunama…</span><span id="gt"></span></div></div>
+<div class="row"><button class="chip on A" id="cA">Autobusai</button><button class="chip on T" id="cT">Troleibusai</button><button class="chip on M" id="cM">Tarpmiestiniai</button><button class="chip on R" id="cR">Regioniniai</button><button class="chip on S" id="cS">Stotelės</button><button class="chip" id="cW" style="display:none"></button><button class="chip" id="cJ">🚦 Spūstys</button><button class="chip" id="cB">🚍 Kartu</button><span id="st">Kraunama…</span><span id="gt"></span></div></div>
 <div id="p" class="h"></div>
 <script type="text/plain" id="wk">
 const PROXIES = [u => ORIGIN + '/proxy?u=' + encodeURIComponent(u), u => u];
@@ -517,9 +517,31 @@ function parseM(j){const now=Date.now();return j.map(o=>{let ms=Date.parse(Strin
  const q=new Date(ms).toLocaleTimeString('sv',{timeZone:'Europe/Vilnius'}).split(':');
  return{t:'M',r:String(o.displayLineNumber||''),n:String(o.vehicle_id),x:+o.longitude,y:+o.latitude,s:null,a:Math.round(+o.angle||0),d:null,k:'',h:o.displayDirection||'',g:String(o.trip_id||''),w:+q[0]*3600+ +q[1]*60+ +q[2],age}}).filter(v=>v&&v.x&&v.y)}
 function parseR(t){return t.trim().split(/\r?\n/).map(l=>{const c=l.split(',');if(c.length<7)return null;return{t:'R',r:c[1],n:c[6],x:c[2]/1e6,y:c[3]/1e6,s:+c[4],a:+c[5],d:null,k:'',h:'',g:'',w:0}}).filter(v=>v&&v.x&&v.y)}
+/* spūstys (greitis pagal mašinų poslinkį per paskutines 5 min) ir susigrūdę autobusai */
+const jl=L.layerGroup().addTo(map),bl=L.layerGroup().addTo(map),JP={};let JS=[];
+const opt={j:1,b:1};try{opt.j=+(localStorage.cJ??1);opt.b=+(localStorage.cB??1)}catch(e){}
+const mDist=(a,b)=>Math.hypot((a.y-b.y)*111200,(a.x-b.x)*65000);
+const atStop=v=>ST.some(s=>Math.abs(s[3]-v.y)<.0006&&Math.abs(s[4]-v.x)<.001);
+function jam(){const now=Date.now();
+ for(const v of V){if(v.t!='A'&&v.t!='T')continue;const k=key(v),p=JP[k];
+  if(!p||now-p.at>60000){JP[k]={x:v.x,y:v.y,at:now};continue}
+  const m=mDist(v,p),sec=(now-p.at)/1000;if(sec<20)continue;const kmh=m/sec*3.6;
+  if(m<600&&kmh<80&&(m>20||((v.s||0)<3&&!atStop(v))))JS.push({a:[p.y,p.x],b:[v.y,v.x],kmh,at:now,dot:m<=20});
+  JP[k]={x:v.x,y:v.y,at:now}}
+ JS=JS.filter(q=>now-q.at<300000);jl.clearLayers();
+ if(opt.j)for(const q of JS){const color=q.kmh<8?'#e24b4a':q.kmh<18?'#ef9f27':'#639922',o={color,weight:6,opacity:.55,interactive:false};
+  if(q.dot)L.circleMarker(q.a,{...o,radius:5,weight:2}).addTo(jl);else L.polyline([q.a,q.b],o).addTo(jl)}}
+function bunch(){bl.clearLayers();let n=0;
+ if(opt.b){const G={};for(const v of V)if((v.t=='A'||v.t=='T')&&v.h)(G[v.t+'|'+v.r+'|'+v.h]=G[v.t+'|'+v.r+'|'+v.h]||[]).push(v);
+  for(const a of Object.values(G))for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){const p=a[i],q=a[j],d=mDist(p,q);
+   if(d<250&&((p.s||0)>0||(q.s||0)>0)){n++;L.circle([(p.y+q.y)/2,(p.x+q.x)/2],{radius:Math.max(90,d),color:'#e24b4a',weight:2,dashArray:'5 5',fill:false,interactive:false}).addTo(bl)}}}
+ $('#cB').textContent='🚍 Kartu'+(opt.b&&n?' ('+n+')':'')}
+function optBtns(){$('#cJ').className='chip'+(opt.j?' sel':'');$('#cB').className='chip'+(opt.b?' sel':'')}
+for(const[id,k]of[['cJ','j'],['cB','b']])$('#'+id).onclick=()=>{opt[k]^=1;try{localStorage[id]=opt[k]}catch(e){}optBtns();jam();bunch()};
+optBtns();
 async function live(){
  const [a,m,l,dp]=await Promise.all([fetch('/api/gps').then(r=>r.ok?r.text():Promise.reject()).then(parse).catch(()=>null),fetch('/api/intercity').then(r=>r.ok?r.json():Promise.reject()).then(parseM).catch(()=>VM),fetch('/api/lva').then(r=>r.ok?r.text():Promise.reject()).then(parseR).catch(()=>VR),fetch('/api/depot').then(r=>r.ok?r.text():Promise.reject()).then(parseD).catch(()=>null)]);if(dp)VD=dp;
- VA=a||(dp?[]:VA);VM=m;VR=l;V=addDepot(VA,VD).concat(VM,VR);status();draw();
+ VA=a||(dp?[]:VA);VM=m;VR=l;V=addDepot(VA,VD).concat(VM,VR);status();draw();jam();bunch();
  if($('#lvl'))lvList();
   const vRaw=sel&&V.find(x=>key(x)==sel);const v=vRaw?Object.assign({},vRaw,{_approx:cur&&cur._approx}):null;if(v){if($('#vh'))$('#vh').innerHTML=vh(v);vstops();if(follow)map.panTo([v.y,v.x])}else if(rf&&RTAB=='live'&&$('#rb'))rvehs();else if(cur&&cur.id&&cur.tab=='next'&&!$('#p').classList.contains('h')&&$('#p .dep'))renderStop('next',true)}
 const lnk=s=>s[5]?`<small class="mu" style="display:block">→ link ${E(s[5])}</small>`:'';
