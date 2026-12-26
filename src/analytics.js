@@ -51,9 +51,10 @@ export async function facts(env) {
 const jour = db => db.prepare('CREATE TABLE IF NOT EXISTS j (day TEXT PRIMARY KEY, data TEXT)').run();
 const weekAgo = day => new Date(Date.parse(day + 'T12:00:00Z') - 6 * 864e5).toISOString().slice(0, 10);
 export const grafikas = id => (/^[AT].+-(\d+)-\d+-\d{6}-[a-z0-9]+-\d{4}$/i.exec(id || '') || [])[1] || '';
-export function note(J, key, route, gr, sec) {
+export function note(J, key, route, gr, sec, metres = 0) {
   const m = J[key] || (J[key] = {}), id = route + '|' + gr;
-  if (m[id]) m[id][1] = sec; else m[id] = [sec, sec];
+  if (m[id]) m[id][1] = sec; else m[id] = [sec, sec, 0];
+  m[id][2] = Math.round((m[id][2] || 0) + metres);
 }
 export async function journal(env) {
   await jour(env.DB);
@@ -82,10 +83,18 @@ export async function collect(env) {
     const t = (c[T] || '')[0] === 'T' ? 'T' : 'A', key = t + c[N];
     const v = S.v[key] || (S.v[key] = { t, n: c[N], late: null, early: null });
     const path = SHAPES[t + '|' + c[R]];
-    note(J, key, c[R], G < 0 ? '' : grafikas(c[G]), sec);
     let x = +c[X], y = +c[Y];
     if (x > 1000) { x /= 1e6; y /= 1e6; }
     if (x && y) P[key] = [+y.toFixed(5), +x.toFixed(5), c[R]];
+    // rida: tiesės tarp minutinių taškų; stovėjimo triukšmas (<30 m) ir šuoliai (>2 km) neskaičiuojami
+    let step = 0;
+    if (x && y) {
+      if (v.p && sec - v.p[2] <= 180) step = Math.hypot((y - v.p[0]) * 111200, (x - v.p[1]) * 65000);
+      if (!v.p || step >= 30 || sec - v.p[2] > 180) v.p = [y, x, sec];
+      else v.p[2] = sec;
+      if (step < 30 || step > 2000) step = 0;
+    }
+    note(J, key, c[R], G < 0 ? '' : grafikas(c[G]), sec, step);
     if (path && x && y) trip(v, path, c[R], y, x, sec);
     if (path && x && y && !(v.o && v.o.w === w)) { // tas pats matavimas neskaičiuojamas du kartus
       const m = Math.round(distance(path, y, x));
