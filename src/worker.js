@@ -19,7 +19,7 @@ export default {
       catch (e) { return text('Analitikos klaida: ' + e.message, 500); }
     }
     if (url.pathname === '/istorija') {
-      try { return Response.json(await history(env, url.searchParams.get('k') || ''), { headers: { 'cache-control': 'no-store' } }); }
+      try { return Response.json(await history(env, url.searchParams.get('k') || '', url.searchParams.get('d')), { headers: { 'cache-control': 'no-store' } }); }
       catch (e) { return text('Istorijos klaida: ' + e.message, 500); }
     }
     if (url.pathname === '/faktas') {

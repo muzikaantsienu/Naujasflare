@@ -104,10 +104,10 @@ export async function collect(env) {
     const r = S.r[t + '|' + c[R]] || (S.r[t + '|' + c[R]] = [0, 0]);
     r[0] += d; r[1]++;
   }
-  // judėjimo istorija: viena eilutė per minutę, vakarykštės ištrinamos
+  // judėjimo istorija: viena eilutė per minutę, saugoma 7 dienas
   await hist(env.DB);
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM h WHERE day < ?').bind(day),
+    env.DB.prepare('DELETE FROM h WHERE day < ?').bind(weekAgo(day)),
     env.DB.prepare('INSERT OR REPLACE INTO h (day, m, data) VALUES (?, ?, ?)').bind(day, Math.floor(sec / 60), JSON.stringify(P)),
   ]);
   await env.DB.batch([
@@ -118,12 +118,12 @@ export async function collect(env) {
   await env.DB.prepare('INSERT OR REPLACE INTO a (id, day, data) VALUES (1, ?, ?)').bind(day, JSON.stringify(S)).run();
 }
 const hist = db => db.prepare('CREATE TABLE IF NOT EXISTS h (day TEXT, m INTEGER, data TEXT, PRIMARY KEY (day, m))').run();
-// vienos mašinos šios dienos taškai: [[minutė nuo vidurnakčio, plat., ilg., maršrutas], ...]
-export async function history(env, key) {
+// vienos mašinos pasirinktos (arba šios) dienos taškai: [[minutė nuo vidurnakčio, plat., ilg., maršrutas], ...]
+export async function history(env, key, date) {
   if (!/^[AT][^"\\]{1,20}$/.test(key)) return [];
   await hist(env.DB);
   const { results } = await env.DB.prepare('SELECT m, json_extract(data, ?) AS p FROM h WHERE day = ? ORDER BY m')
-    .bind('$."' + key + '"', clock().day).all();
+    .bind('$."' + key + '"', /^\d{4}-\d\d-\d\d$/.test(date || '') ? date : clock().day).all();
   return results.filter(x => x.p).map(x => [x.m, ...JSON.parse(x.p)]);
 }
 export async function report(env) {
