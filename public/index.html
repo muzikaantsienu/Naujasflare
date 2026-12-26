@@ -711,12 +711,16 @@ async function fFact(o){const{b,v}=o,r=await _f('/istorija?k='+encodeURIComponen
  let park='';for(const p of PARKS){let i=P.length-1;while(i>=0&&fDist(P[i].p,p[1],p[2])<=PARK_R)i--;if(i<P.length-1){park=`<br>Parke nuo ${tm(P[i+1].s)}`;break}}
  const c='padding:3px 6px;border:1px solid #8886;white-space:nowrap';
  const rows=L.map((q,i)=>{const p=L[i-1],w=p&&p.a!=null&&q.d!=null?Math.round((q.d-p.a)/60):null;return`<tr data-tr="${E(v.n)}:${i}" style="cursor:pointer"><td style="${c}">▸ ${i+1}</td><td style="${c}">${tm(q.t[0])}–${tm(q.t[1])}</td><td style="${c}">${dif(q.d,q.t[0])}</td><td style="${c}">${dif(q.a,q.t[1])}</td><td style="${c}">${w==null?'':w+' min'}</td></tr>`}).join('');
+ const brk=[],dirs={};L.forEach((q,i)=>{const p=L[i-1],w=p&&p.a!=null&&q.d!=null?(q.d-p.a)/60:null;if(w>=20)brk.push(tm(p.a)+'–'+tm(q.d)+' ('+Math.round(w)+')');
+  const T=L.T&&L.T[i];if(!T)return;const k=T.stops[0][1]+' → '+T.stops[T.stops.length-1][1],D=dirs[k]||(dirs[k]={p:0,f:0,w:0});if(q.t[1]<=now&&q.t[0]>=since)D.p++;if(q.a!=null)D.f++;if(w!=null&&w>=0&&w<20)D.w+=w});
+ const work=first&&last&&last.a>first.d?fDur(last.a-first.d):'–';
+ const byDir=`<div>Faktinė darbo trukmė: <b>${work}</b><br>Faktinės pertraukos 20+ min: ${brk.join(', ')||'nerasta'}</div><table style="border-collapse:collapse;font-size:12px;width:100%"><tr>${['Kryptis','Reisai P/F','Prastova prieš, min'].map(x=>`<th style="${c}">${x}</th>`).join('')}</tr>${Object.entries(dirs).map(([k,D])=>`<tr><td style="${c};white-space:normal">${E(k)}</td><td style="${c}">${D.p} / ${D.f}</td><td style="${c}">${Math.round(D.w)}</td></tr>`).join('')}</table>`;
  const lo=b.t[0][0],hi=b.t[b.t.length-1][1],px=x=>(100*(x-lo)/(hi-lo||1)).toFixed(2);
  const bar=L.filter(q=>q.d!=null&&q.a!=null).map(q=>`<i style="position:absolute;top:0;bottom:0;left:${px(q.d)}%;width:${(px(q.a)-px(q.d)).toFixed(2)}%;background:#2e7d32"></i>`).join('');
  const G=L.map((q,i)=>({i,p:(q.t[1]-q.t[0])/60,f:q.d!=null&&q.a!=null?(q.a-q.d)/60:null}));
  const max=Math.max(...G.map(g=>Math.max(g.p,g.f||0)))*1.1||1,gx=i=>(10+i*280/Math.max(1,G.length-1)).toFixed(1),gy=m=>(100-m/max*90).toFixed(1);
  const line=(k,col)=>{const a=G.filter(g=>g[k]!=null);return`<polyline fill="none" stroke="${col}" stroke-width="2" points="${a.map(g=>gx(g.i)+','+gy(g[k])).join(' ')}"/>`+a.map(g=>`<circle cx="${gx(g.i)}" cy="${gy(g[k])}" r="2.5" fill="${col}"/>`).join('')};
- return`<div>Faktas (nuo ${tm(since)}): pradžia ${first?tm(first.d):'–'}, pabaiga ${last?tm(last.a):'–'}<br>Reisai planas / faktas: <b style="color:${done<past.length?'var(--tro)':'var(--ok)'}">${past.length} / ${done}</b>${park}</div>
+ return`<div>Faktas (nuo ${tm(since)}): pradžia ${first?tm(first.d):'–'}, pabaiga ${last?tm(last.a):'–'}<br>Reisai planas / faktas: <b style="color:${done<past.length?'var(--tro)':'var(--ok)'}">${past.length} / ${done}</b>${park}</div>${byDir}
  <div style="position:relative;height:8px;background:#8884">${bar}</div><small class="mu">🟩 faktiniai reisai</small>
  <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px"><tr>${['Nr.','Planas','Išvyko','Atvyko','Prastova'].map(x=>`<th style="${c}">${x}</th>`).join('')}</tr>${rows}</table></div>
  ${L.map((q,i)=>L.T&&L.T[i]?`<div data-sp="${E(v.n)}:${i}" style="display:${FOPEN.has(v.n+':'+i)?'block':'none'};margin:6px 0"><b>Reisas ${i+1}: stotelės</b> <small class="mu">(laikai apytiksliai)</small>${stopTable(P,L.T[i],q.t,c)}</div>`:'').join('')}
@@ -757,16 +761,50 @@ async function openJ(){navStack=[openMenu,()=>{}];sel=null;cur=null;rf=null;foll
   else for(const d of D){if(day&&d.day!=day)continue;for(const k in d.v)for(const e of Object.entries(d.v[k]).sort((a,b)=>a[1][0]-b[1][0]))R.push([d.day,k,e])}
   const F=R.filter(x=>!q||x[1].slice(1).includes(q)).sort((a,b)=>b[0].localeCompare(a[0])||nat(a[1].slice(1),b[1].slice(1))||a[2][1][0]-b[2][1][0]);
   $('#jc').innerHTML=['',...D.map(d=>d.day)].map(d=>`<button class="chip${d==day?' sel':''}" data-d="${E(d)}">${d?E(d.slice(5)):'Paskutinį kartą'}</button>`).join('');
-  $('#jt').innerHTML=F.length?`<table style="border-collapse:collapse;width:100%;font-size:13px"><tr>${['Diena','Gar. nr.','Marš.','Graf.','Dirbo'].map(x=>`<th style="${c}">${x}</th>`).join('')}</tr>${F.slice(0,600).map(([d,k,[id,t]])=>{const[r,g]=id.split('|');return`<tr data-k="${E(k)}" data-day="${E(d)}" style="cursor:pointer"><td style="${c}">${E(d.slice(5))}</td><td style="${c}">${k[0]=='T'?'🚎':'🚌'} ${E(k.slice(1))}</td><td style="${c}"><b>${E(r)}</b></td><td style="${c}">${E(g||'–')}</td><td style="${c}">${hm(t[0])}–${hm(t[1])}</td></tr>`}).join('')}</table>${F.length>600?'<div class="mu">Rodoma 600 eilučių, įveskite garažinį nr.</div>':''}`:'<div class="mu">Nieko nerasta.</div>';
+  const km=F.reduce((s,x)=>s+(x[2][1][2]||0),0)/1000;
+  $('#jt').innerHTML=(q&&F.length?`<div><b>Rida: ${km.toFixed(1)} km</b> <small class="mu">(apytiksliai, rodomų eilučių suma)</small></div>`:'')+(F.length?`<table style="border-collapse:collapse;width:100%;font-size:13px"><tr>${['Diena','Gar. nr.','Marš.','Graf.','Dirbo','Km'].map(x=>`<th style="${c}">${x}</th>`).join('')}</tr>${F.slice(0,600).map(([d,k,[id,t]])=>{const[r,g]=id.split('|');return`<tr data-k="${E(k)}" data-day="${E(d)}" style="cursor:pointer"><td style="${c}">${E(d.slice(5))}</td><td style="${c}">${k[0]=='T'?'🚎':'🚌'} ${E(k.slice(1))}</td><td style="${c}"><b>${E(r)}</b></td><td style="${c}">${E(g||'–')}</td><td style="${c}">${hm(t[0])}–${hm(t[1])}</td><td style="${c}">${((t[2]||0)/1000).toFixed(1)}</td></tr>`}).join('')}</table>${F.length>600?'<div class="mu">Rodoma 600 eilučių, įveskite garažinį nr.</div>':''}`:'<div class="mu">Nieko nerasta.</div>');
   $('#jt').querySelectorAll('[data-k]').forEach(el=>el.onclick=async()=>{const{k,day:d}=el.dataset,m=$('#jm');m.textContent='Kraunama istorija…';
    try{const r=await _f('/istorija?k='+encodeURIComponent(k)+'&d='+d,{cache:'no-store'});if(!r.ok)throw 0;const P=await r.json();if(!$('#jm'))return;
     if(!P.length){m.textContent='Šios dienos ('+d+') kelionės istorijos nėra.';return}setPH(innerHeight*.4);drawTrack(P);
     m.textContent=d+' · mašina '+k.slice(1)+' · '+tm(P[0][0]*60)+'–'+tm(P[P.length-1][0]*60)+'. Paspauskite tašką, kad matytumėte laiką.'}catch(e){m.textContent='Nepavyko įkelti istorijos.'}});
   $('#jc').querySelectorAll('[data-d]').forEach(el=>el.onclick=()=>{day=el.dataset.d;show()})};
  $('#jq').oninput=e=>{q=e.target.value.trim();show()};show()}
+/* mėgstamos mašinos */
+const favs=()=>{try{return JSON.parse(localStorage.fav||'[]')}catch(e){return[]}},saveF=a=>{try{localStorage.fav=JSON.stringify(a)}catch(e){}};
+async function openFav(){navStack=[openMenu,()=>{}];sel=null;cur=null;rf=null;follow=0;rl.clearLayers();draw();
+ panel(gHead('⭐ Mėgstamos mašinos','Įveskite garažinį numerį')+'<div style="display:flex;gap:6px"><input id="fi" inputmode="numeric" style="flex:1;padding:8px;font-size:16px"><button class="chip sel" id="fa">Pridėti</button></div><div id="fv"></div>');
+ let D=[];const show=()=>{if(!$('#fv'))return;const F=favs();$('#fv').innerHTML=F.map(n=>{const v=V.find(x=>x.n==n);let t='Šiuo metu signalo nėra';
+   if(v)t='Dabar dirba: maršrutas '+E(v.r)+(v.gr?' · grafikas '+E(v.gr):'');else for(const d of D){const k=Object.keys(d.v).find(k=>k.slice(1)==n);if(k){t='Paskutinį kartą '+E(d.day)+': '+Object.keys(d.v[k]).map(x=>E(x.split('|')[0])).join(', ');break}}
+   return`<div class="sr"${v?` data-a="veh" data-v="${E(key(v))}"`:''}><span style="flex:1"><b>${v?'🟢':'⚪'} ${E(n)}</b><br><small class="mu">${t}</small></span><button class="chip" data-x="${E(n)}">✕</button></div>`}).join('')||'<div class="mu">Dar nieko nepridėta.</div>';
+  $('#fv').querySelectorAll('[data-x]').forEach(el=>el.onclick=e=>{e.stopPropagation();saveF(favs().filter(n=>n!=el.dataset.x));show()})};
+ $('#fa').onclick=()=>{const n=$('#fi').value.trim();if(n&&!favs().includes(n))saveF([...favs(),n]);$('#fi').value='';show()};show();
+ try{const r=await _f('/zurnalas',{cache:'no-store'});if(r.ok){D=await r.json();show()}}catch(e){}}
+/* šios dienos vidutinis vėlavimas pagal stoteles */
+async function openDelay(){navStack=[openMenu,()=>{}];sel=null;cur=null;rf=null;follow=0;rl.clearLayers();draw();
+ panel(gHead('📈 Vėlavimas pagal stoteles','Šios dienos vidurkis')+'<div id="dr" style="display:flex;gap:6px;overflow-x:auto"></div><div id="dd" class="mu">Kraunama…</div>');setPH(innerHeight*.7);
+ let B,J;try{B=await gData();const r=await _f('/zurnalas',{cache:'no-store'});J=(await r.json()).find(d=>d.day==today())}catch(e){}
+ if(!$('#dd'))return;if(!B||!J){$('#dd').textContent='Šios dienos duomenų dar nėra.';return}
+ const routes=[...new Set(Object.values(J.v).flatMap(o=>Object.keys(o).map(k=>k.split('|')[0])))].sort(nat);let run=0;
+ $('#dd').textContent='Pasirinkite maršrutą.';$('#dr').innerHTML=routes.map(r=>`<button class="chip" data-r="${E(r)}">${E(r)}</button>`).join('');
+ $('#dr').querySelectorAll('[data-r]').forEach(el=>el.onclick=async()=>{const r=el.dataset.r,me=++run,box=$('#dd'),H={},S={},now=gNow();box.textContent='Skaičiuojama…';
+  $('#dr').querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('sel',x==el));
+  const jobs=[];for(const b of B.filter(b=>b.r==r)){const k=Object.keys(J.v).find(k=>J.v[k][r+'|'+b.n]);if(k)for(const t of b.t)if(t[1]<=now)jobs.push([k,t])}
+  jobs.sort((a,b)=>b[1][0]-a[1][0]);
+  for(const[k,t]of jobs.slice(0,40)){try{if(!H[k]){const q=await _f('/istorija?k='+encodeURIComponent(k),{cache:'no-store'});if(!q.ok)continue;H[k]=(await q.json()).map(p=>({p,s:p[0]*60}))}
+    const T=await api('/api/trip?id='+encodeURIComponent(t[4])),name=T.stops[0][1]+' → '+T.stops[T.stops.length-1][1],D=S[name]||(S[name]={n:0,s:T.stops.map(s=>({name:s[1],sum:0,c:0}))});
+    if(D.s.length!=T.stops.length)continue;let hit=0;passTimes(H[k],T.stops,t[0],t[1]).forEach((x,i)=>{if(x!=null){D.s[i].sum+=(x-T.stops[i][4])/60;D.s[i].c++;hit=1}});D.n+=hit}catch(e){}
+   if(me!=run||!box.isConnected)return}
+  const names=Object.keys(S).filter(n=>S[n].n).sort((a,b)=>S[b].n-S[a].n);if(!names.length){box.textContent='Šiam maršrutui nepakanka duomenų.';return}
+  const show=name=>{const D=S[name],a=D.s.map(s=>s.c?s.sum/s.c:null),m=Math.max(2,...a.map(v=>Math.abs(v||0))),X=i=>(30+i*285/Math.max(1,a.length-1)).toFixed(1),Y=v=>(80-v/m*65).toFixed(1),c='padding:3px 6px;border:1px solid #8886';
+   const pts=a.map((v,i)=>v==null?null:[X(i),Y(v),i]).filter(Boolean);
+   box.innerHTML=`<div style="display:flex;gap:6px;overflow-x:auto;margin:6px 0">${names.map((n,i)=>`<button class="chip${n==name?' sel':''}" data-n="${i}">${E(n)}</button>`).join('')}</div>
+   <svg viewBox="0 0 320 160" style="width:100%">${[m,0,-m].map(v=>`<line x1="28" x2="318" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".3"/><text x="0" y="${+Y(v)+3}" font-size="9" fill="currentColor">${v>0?'+':''}${v.toFixed(1)}</text>`).join('')}<polyline fill="none" stroke="#3b82f6" stroke-width="2" points="${pts.map(p=>p[0]+','+p[1]).join(' ')}"/>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.5" fill="${a[p[2]]>2?'#ef4444':'#3b82f6'}"/>`).join('')}<text x="30" y="156" font-size="9" fill="currentColor">stotelės 1–${a.length}; + vėluoja, − skuba (min); reisų: ${D.n}</text></svg>
+   <table style="border-collapse:collapse;width:100%;font-size:12px">${D.s.map((s,i)=>`<tr><td style="${c}">${i+1}</td><td style="${c}">${E(s.name)}</td><td style="${c};color:${a[i]>2?'var(--tro)':'var(--ok)'}">${a[i]==null?'–':(a[i]>0?'+':'')+a[i].toFixed(1)}</td></tr>`).join('')}</table>`;
+   box.querySelectorAll('[data-n]').forEach(x=>x.onclick=()=>show(names[x.dataset.n]))};
+  show(names[0])})}
 function openMenu(){sel=null;cur=null;rf=null;follow=0;navStack=[];rl.clearLayers();draw();
  panel(`<div class="top"><div class="dest">Meniu</div>${X}</div>
- <div class="row"><button class="chip sel" id="fb">🚍 Mašinų būsena</button><button class="chip sel" id="jb">📅 Darbo žurnalas</button></div>
+ <div class="row"><button class="chip sel" id="fb">🚍 Mašinų būsena</button><button class="chip sel" id="jb">📅 Darbo žurnalas</button></div><div class="row"><button class="chip sel" id="fvb">⭐ Mėgstamos</button><button class="chip sel" id="dlb">📈 Vėlavimai pagal stoteles</button></div>
  <div class="row"><button class="chip sel" id="near">📍 Artimiausi</button></div>
  <div class="row"><button class="chip sel" id="gr">🗓 Grafikai</button></div>
  <div class="row"><button class="chip sel" id="pz">🅿 Parkai ir žiedai</button></div>
@@ -779,7 +817,7 @@ function openMenu(){sel=null;cur=null;rf=null;follow=0;navStack=[];rl.clearLayer
  ${sec('📦 Android programėlė (APK)',`<div class="row"><a class="chip sel" style="text-decoration:none" href="/vlntransportas.apk" download>⬇ Atsisiųsti APK</a></div>`+steps(['Atsisiųskite failą.','Atidarykite jį (pranešimuose arba aplanke „Atsisiuntimai“).','Jei telefonas paprašys, leiskite diegti iš šio šaltinio.','Paspauskite „Įdiegti“.']))}
  ${sec('🌐 Android: svetainė kaip programėlė',steps(['Atidarykite svetainę naršyklėje <b>Chrome</b>.','Paspauskite <b>⋮</b> viršuje dešinėje.','Pasirinkite „Įdiegti programėlę“ arba „Pridėti prie pagrindinio ekrano“.','Patvirtinkite.']))}
  ${sec('🍏 iPhone (iOS): svetainė kaip programėlė',steps(['Atidarykite svetainę naršyklėje <b>Safari</b>.','Paspauskite <b>Bendrinti</b> (kvadratėlis su rodykle).','Pasirinkite „Į pradžios ekraną“.','Paspauskite „Pridėti“.'])+'<div class="mu">APK failas iPhone telefone neveikia.</div>')}`);
- $('#fb').onclick=openFleet;$('#jb').onclick=openJ;$('#an').onclick=openStats;$('#mdl').onclick=()=>openModels();$('#near').onclick=()=>openNear();$('#gr').onclick=()=>openG();$('#pz').onclick=()=>openP();$('#pr').onclick=()=>openAL();$('#ml').onclick=()=>openLate();
+ $('#fb').onclick=openFleet;$('#jb').onclick=openJ;$('#fvb').onclick=openFav;$('#dlb').onclick=openDelay;$('#an').onclick=openStats;$('#mdl').onclick=()=>openModels();$('#near').onclick=()=>openNear();$('#gr').onclick=()=>openG();$('#pz').onclick=()=>openP();$('#pr').onclick=()=>openAL();$('#ml').onclick=()=>openLate();
  $('#upd').onclick=async e=>{if(!navigator.onLine){alert('Nėra interneto ryšio');return}e.target.textContent='Atnaujinama…';
   try{for(const k of await caches.keys())await caches.delete(k);const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(err){}
   location.reload()}}
