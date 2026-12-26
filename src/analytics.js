@@ -39,7 +39,7 @@ export async function collect(env) {
   if (Math.min(T, R, N, D, W, X, Y) < 0) throw new Error('Pasikeitė GPS failo stulpeliai');
   const { day, sec } = clock();
   await table(env.DB);
-  const S = await load(env.DB, day);
+  const S = await load(env.DB, day), P = {};
   for (let i = 1; i < lines.length; i++) {
     const c = lines[i].split(',');
     if (!c[N] || !c[R]) continue;
@@ -51,6 +51,7 @@ export async function collect(env) {
     const path = SHAPES[t + '|' + c[R]];
     let x = +c[X], y = +c[Y];
     if (x > 1000) { x /= 1e6; y /= 1e6; }
+    if (x && y) P[key] = [+y.toFixed(5), +x.toFixed(5), c[R]];
     if (path && x && y && !(v.o && v.o.w === w)) { // tas pats matavimas neskaičiuojamas du kartus
       const m = Math.round(distance(path, y, x));
       if (m <= LIMIT) v.o = null;
@@ -68,8 +69,23 @@ export async function collect(env) {
     const r = S.r[t + '|' + c[R]] || (S.r[t + '|' + c[R]] = [0, 0]);
     r[0] += d; r[1]++;
   }
+  // judėjimo istorija: viena eilutė per minutę, vakarykštės ištrinamos
+  await hist(env.DB);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM h WHERE day < ?').bind(day),
+    env.DB.prepare('INSERT OR REPLACE INTO h (day, m, data) VALUES (?, ?, ?)').bind(day, Math.floor(sec / 60), JSON.stringify(P)),
+  ]);
   S.since = S.since ?? sec; S.last = sec;
   await env.DB.prepare('INSERT OR REPLACE INTO a (id, day, data) VALUES (1, ?, ?)').bind(day, JSON.stringify(S)).run();
+}
+const hist = db => db.prepare('CREATE TABLE IF NOT EXISTS h (day TEXT, m INTEGER, data TEXT, PRIMARY KEY (day, m))').run();
+// vienos mašinos šios dienos taškai: [[minutė nuo vidurnakčio, plat., ilg., maršrutas], ...]
+export async function history(env, key) {
+  if (!/^[AT][^"\\]{1,20}$/.test(key)) return [];
+  await hist(env.DB);
+  const { results } = await env.DB.prepare('SELECT m, json_extract(data, ?) AS p FROM h WHERE day = ? ORDER BY m')
+    .bind('$."' + key + '"', clock().day).all();
+  return results.filter(x => x.p).map(x => [x.m, ...JSON.parse(x.p)]);
 }
 export async function report(env) {
   const { day } = clock();

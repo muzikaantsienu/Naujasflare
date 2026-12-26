@@ -1,5 +1,5 @@
 // Cloudflare Worker: /proxy?u=<https adresas> (tarpininkas), visa kita – statiniai failai iš public/
-import { collect, report } from './analytics.js';
+import { collect, report, history } from './analytics.js';
 
 const ALLOW = new Set([
   'stops.lt', 'www.stops.lt', 'm.stops.lt',
@@ -17,6 +17,10 @@ export default {
     if (url.pathname === '/analitika') {
       try { return Response.json(await report(env), { headers: { 'cache-control': 'no-store' } }); }
       catch (e) { return text('Analitikos klaida: ' + e.message, 500); }
+    }
+    if (url.pathname === '/istorija') {
+      try { return Response.json(await history(env, url.searchParams.get('k') || ''), { headers: { 'cache-control': 'no-store' } }); }
+      catch (e) { return text('Istorijos klaida: ' + e.message, 500); }
     }
     return env.ASSETS.fetch(request);
   },
