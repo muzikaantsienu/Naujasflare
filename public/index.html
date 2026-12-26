@@ -317,7 +317,7 @@ function parse(t){const L=t.trim().split(/\r?\n/),h=csv(L[0]),i=n=>h.indexOf(n),
  return L.slice(1).map(l=>{const c=csv(l),g=k=>m[k]<0?'':c[m[k]];let x=+g('x'),y=+g('y');if(x>1000){x/=1e6;y/=1e6}
  return{t:g('t')[0]=='T'?'T':'A',r:g('r'),n:g('n'),x,y,s:+g('s'),a:+g('a'),d:g('d')===''?null:+g('d'),k:g('k'),h:g('h'),g:g('g'),w:+g('w'),gr:grOf(g('g')),p:g('p')===''?null:+g('p'),kt:g('kt'),i1:g('i1')===''||+g('i1')<0?null:+g('i1'),i2:g('i2')===''||+g('i2')<0?null:+g('i2')}}).filter(v=>v.x&&v.y)}
 const lab=v=>v.t=='M'?v.r.replace(/^M-?/,''):v.r,key=v=>v.t+v.n,ok=v=>on[v.t]&&(!rf||(v.r==rf.s&&v.t==rf.t));
-const icon=v=>{const tag=[v.n?'#'+v.n:'',v.gr?'g.'+v.gr:''].filter(Boolean).join('·');return L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="vm ${v.t}${gg(v.r)}${key(v)==sel?' sel':''}${v.d>180?' lt':v.d<-60?' er':''}"><i style="transform:rotate(${v.a}deg)"></i><b${lab(v).length>3?' style="font-size:8px"':''}>${E(lab(v))}</b>${map.getZoom()>=14&&tag?`<u>${E(tag)}</u>`:''}</div>`})};
+const icon=v=>{const tag=[v.n?'#'+v.n:'',v.gr?'g.'+v.gr:''].filter(Boolean).join('·');return L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="vm ${v.t}${gg(v.r)}${key(v)==sel?' sel':''}${v.d>180?' lt':v.d<-60?' er':''}"><i style="transform:rotate(${v.a}deg)"></i><b${lab(v).length>3?' style="font-size:8px"':''}>${E(lab(v))}</b>${map.getZoom()>=14&&tag?`<u>${E(tag)}</u>`:''}${map.getZoom()>=13&&Math.abs(v.d)>=60?`<em style="position:absolute;top:-7px;right:-9px;z-index:2;font:700 10px sans-serif;font-style:normal;padding:0 3px;border-radius:6px;color:#000;background:${v.d>0?'#fca5a5':'#93c5fd'}">${v.d>0?'−':'+'}${Math.round(Math.abs(v.d)/60)}</em>`:''}</div>`})};
 // gps.txt: rūšis,maršrutas,ilguma,platuma,greitis,azimutas,"garažo nr. požymiai". Iš jo pridedamos visos mašinos, kurių nėra gps_full.txt.
 function parseD(t){return t.trim().split(/\r?\n/).map(l=>{const c=l.split(','),n=(c[6]||'').trim().split(' ')[0];if(!n)return null;
  return{t:c[0]=='1'?'T':'A',r:c[1]||'–',n,x:c[2]/1e6,y:c[3]/1e6,s:+c[4],a:+c[5],d:null,k:'',h:'',g:'',w:0,gr:grOf(''),p:null,kt:'',i1:null,i2:null}}).filter(v=>v&&v.x&&v.y)}
@@ -326,7 +326,7 @@ function draw(){const vs=V.filter(ok),keep=new Set();
  if(!fitted&&vs.length){fitted=1;map.fitBounds(L.latLngBounds(vs.map(v=>[v.y,v.x])),{padding:[30,30]})}
  for(const v of vs){const k=key(v);keep.add(k);let m=M.get(k);if(!m){m=L.marker([v.y,v.x],{icon:icon(v)}).on('click',()=>openVeh(k)).addTo(lg);M.set(k,m)}else{m.setLatLng([v.y,v.x]);const ic=icon(v),h=JSON.stringify(ic.options);if(m._h!==h){m._h=h;m.setIcon(ic)}}m.setZIndexOffset(k==sel?1000:0)}
  for(const[k,m]of M)if(!keep.has(k)){lg.removeLayer(m);M.delete(k)}
- sg.clearLayers();if(on.S&&map.getZoom()>=15){const b=map.getBounds();for(const s of ST)if(b.contains([s[3],s[4]]))L.circleMarker([s[3],s[4]],{radius:9,weight:3,color:'#0b7a5a',fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(sg)}}
+ sg.clearLayers();if(on.S&&map.getZoom()>=14){const b=map.getBounds();for(const s of ST)if(b.contains([s[3],s[4]]))L.circleMarker([s[3],s[4]],{radius:9,weight:3,color:'#0b7a5a',fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(sg)}}
 let PH=null;const defH=()=>innerWidth>=800?innerHeight-140:Math.round(innerHeight*.46);
 function setPH(x){x=Math.max(64,Math.min(innerHeight-80,x));PH=x;$('#p').style.height=x+'px'}
 function panel(h){const p=$('#p');p.className='';p.innerHTML=`<div class="grip" data-a="grip"><i></i></div><div id="pc">${h}</div>`;if(PH==null||PH<120)setPH(defH())}
@@ -528,7 +528,7 @@ try{const c=JSON.parse(localStorage.getItem('stops'));if(c&&c.length){setStops(c
 async function init(){try{const a=await api('/api/stops');setStops(a);try{localStorage.setItem('stops',JSON.stringify(a))}catch(e){}RT=await api('/api/routes');draw()}catch(e){setTimeout(init,1500)}}
 map.on('moveend',draw);map.on('dragstart',()=>{follow=0});
 /* paspaudus šalia stotelės (iki 30 px) atidaroma artimiausia */
-map.on('click',e=>{if(!on.S||map.getZoom()<15)return;let best=null,bd=30;for(const s of ST){const d=map.latLngToContainerPoint([s[3],s[4]]).distanceTo(e.containerPoint);if(d<bd){bd=d;best=s}}if(best)openStop(best[0])});
+map.on('click',e=>{if(!on.S||map.getZoom()<14)return;let best=null,bd=30;for(const s of ST){const d=map.latLngToContainerPoint([s[3],s[4]]).distanceTo(e.containerPoint);if(d<bd){bd=d;best=s}}if(best)openStop(best[0])});
 /* GPS įsijungia atidarius; žemėlapis pritraukiamas vieną kartą, jei dar nieko nepajudinta */
 let meDot=null,touched=0;
 ['pointerdown','wheel','keydown'].forEach(n=>addEventListener(n,()=>{touched=1},{once:true,capture:true}));
@@ -639,12 +639,41 @@ async function openAL(_fromBack){if(!_fromBack)navStack=[openMenu];pushNav(()=>o
   try{const r=await api('/api/changes?date='+d);if(r.length)h+=`<div class="vh-warn"><b>⚠ Pakeistas tvarkaraštis · ${d}</b><br><small>Automatinis</small><br>Maršrutai: ${r.sort(nat).map(E).join(', ')}</div>`}catch(e){h+='<div class="mu">Tvarkaraščiai dar kraunami, atidarykite vėliau.</div>';break}}
  if(navStack.length==mine&&$('#ch')){$('#ch').className='';$('#ch').innerHTML=h||'<div class="mu">Artimiausias 7 dienas tvarkaraščio pakeitimų nėra.</div>'}}
 /* Mašinų būsena: PikasFleet stiliaus lentelė */
-let FS=null;
+let FS=null,FR='';
+const fAge=v=>{let a=(nowSec()-v.w+86400)%86400;return a>43200?0:a};
+const fSig=v=>!v?'nėra':!v.w?'?':fAge(v)<90?'🟢':'🟠 prieš '+Math.round(fAge(v)/60)+' min';
+const fDur=s=>Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min';
 const fBr=(b,now)=>{for(let i=1;i<b.t.length;i++){const a=b.t[i-1][1],z=b.t[i][0];if(z-a>=600&&z>now)return{a,z,w:Math.round((z-a)/60)}}return null};
 function fLine(b,now){const A=b.t[0][0],Z=b.t[b.t.length-1][1],p=x=>(100*(x-A)/(Z-A||1)).toFixed(2);
  const seg=(a,z,c)=>`<i style="position:absolute;top:0;bottom:0;left:${p(a)}%;width:${(p(z)-p(a)).toFixed(2)}%;background:${c}"></i>`;
  return`<div style="position:relative;height:14px;background:#8884;margin:6px 0 2px">${b.t.map((t,i)=>seg(t[0],t[1],'#c62828')+(i&&t[0]-b.t[i-1][1]>=1200?seg(b.t[i-1][1],t[0],'#f59e0b'):'')).join('')}${now>A&&now<Z?seg(now,now+(Z-A)/200,'#000'):''}</div><div class="mu" style="display:flex;justify-content:space-between"><small>${tm(A)}</small><small>🟥 reisas · 🟧 atstova 20+ min</small><small>${tm(Z)}</small></div>`}
-async function openFleet(){navStack=[openMenu,()=>{}];sel=null;cur=null;rf=null;follow=0;FS=null;rl.clearLayers();draw();
+/* faktas iš šios dienos istorijos (taškas kas minutę, todėl laikai apytiksliai) */
+const FC={},FST={};
+const fStand=v=>{if(!v)return'';const k=key(v),o=FST[k];if((v.s||0)>1){delete FST[k];return Math.round(v.s)+' km/h'}
+ if(!o){FST[k]=Date.now();return'stovi'}const m=Math.floor((Date.now()-o)/60000);return m?'stovi '+m+' min':'stovi'};
+const fDist=(p,y,x)=>Math.hypot((p[1]-y)*111200,(p[2]-x)*65000);
+async function fFact(o){const{b,v}=o,r=await _f('/istorija?k='+encodeURIComponent(v.t+v.n),{cache:'no-store'});if(!r.ok)throw 0;
+ const add=gBase()?86400:0,P=(await r.json()).map(p=>({p,s:p[0]*60+add}));if(!P.length)return'<div class="mu">Istorijos šiai mašinai dar nėra.</div>';
+ const now=gNow(),since=P[0].s,L=[];
+ for(const t of b.t){let d=null,a=null;try{const T=await api('/api/trip?id='+encodeURIComponent(t[4])),A=T.stops[0],Z=T.stops[T.stops.length-1];
+   const near=(q,st)=>fDist(q.p,st[2],st[3])<=200;
+   const at=P.filter(q=>q.s>=t[0]-900&&q.s<=t[0]+1200&&near(q,A));if(at.length){const l=at[at.length-1];if(P.some(q=>q.s>l.s&&q.s<=l.s+300))d=l.s}
+   const e=P.find(q=>q.s>=(d||t[0])+(t[1]-t[0])/2&&q.s<=t[1]+1800&&near(q,Z));if(e)a=e.s}catch(e){}L.push({t,d,a})}
+ const past=L.filter(q=>q.t[1]<=now&&q.t[0]>=since),done=past.filter(q=>q.a!=null).length,first=L.find(q=>q.d!=null),last=[...L].reverse().find(q=>q.a!=null);
+ const dif=(f,p)=>f==null?'–':`${tm(f)} <small style="color:${f-p>120?'var(--tro)':'var(--ok)'}">${f>p?'+':''}${Math.round((f-p)/60)}</small>`;
+ let park='';for(const p of PARKS){let i=P.length-1;while(i>=0&&fDist(P[i].p,p[1],p[2])<=PARK_R)i--;if(i<P.length-1){park=`<br>Parke nuo ${tm(P[i+1].s)}`;break}}
+ const c='padding:3px 6px;border:1px solid #8886;white-space:nowrap';
+ const rows=L.map((q,i)=>{const p=L[i-1],w=p&&p.a!=null&&q.d!=null?Math.round((q.d-p.a)/60):null;return`<tr><td style="${c}">${i+1}</td><td style="${c}">${tm(q.t[0])}–${tm(q.t[1])}</td><td style="${c}">${dif(q.d,q.t[0])}</td><td style="${c}">${dif(q.a,q.t[1])}</td><td style="${c}">${w==null?'':w+' min'}</td></tr>`}).join('');
+ const lo=b.t[0][0],hi=b.t[b.t.length-1][1],px=x=>(100*(x-lo)/(hi-lo||1)).toFixed(2);
+ const bar=L.filter(q=>q.d!=null&&q.a!=null).map(q=>`<i style="position:absolute;top:0;bottom:0;left:${px(q.d)}%;width:${(px(q.a)-px(q.d)).toFixed(2)}%;background:#2e7d32"></i>`).join('');
+ const G=L.map((q,i)=>({i,p:(q.t[1]-q.t[0])/60,f:q.d!=null&&q.a!=null?(q.a-q.d)/60:null}));
+ const max=Math.max(...G.map(g=>Math.max(g.p,g.f||0)))*1.1||1,gx=i=>(10+i*280/Math.max(1,G.length-1)).toFixed(1),gy=m=>(100-m/max*90).toFixed(1);
+ const line=(k,col)=>{const a=G.filter(g=>g[k]!=null);return`<polyline fill="none" stroke="${col}" stroke-width="2" points="${a.map(g=>gx(g.i)+','+gy(g[k])).join(' ')}"/>`+a.map(g=>`<circle cx="${gx(g.i)}" cy="${gy(g[k])}" r="2.5" fill="${col}"/>`).join('')};
+ return`<div>Faktas (nuo ${tm(since)}): pradžia ${first?tm(first.d):'–'}, pabaiga ${last?tm(last.a):'–'}<br>Reisai planas / faktas: <b style="color:${done<past.length?'var(--tro)':'var(--ok)'}">${past.length} / ${done}</b>${park}</div>
+ <div style="position:relative;height:8px;background:#8884">${bar}</div><small class="mu">🟩 faktiniai reisai</small>
+ <div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:12px"><tr>${['Nr.','Planas','Išvyko','Atvyko','Prastova'].map(x=>`<th style="${c}">${x}</th>`).join('')}</tr>${rows}</table></div>
+ <svg viewBox="0 0 300 105" style="width:100%">${line('p','#3b82f6')}${line('f','#ef4444')}<text x="2" y="9" font-size="8" fill="currentColor">Reiso trukmė, iki ${Math.round(max)} min: mėlyna planas, raudona faktas</text></svg>`}
+async function openFleet(){navStack=[openMenu,()=>{}];sel=null;cur=null;rf=null;follow=0;FS=null;FR='';rl.clearLayers();draw();
  panel(gHead('🚍 Mašinų būsena','Kraunama…')+'<div id="fl"></div>');setPH(innerHeight*.7);
  let B;try{B=await gData()}catch(e){if($('#fl'))$('#fl').textContent='Nepavyko įkelti grafikų.';return}
  const show=()=>{if(!$('#fl'))return clearInterval(T);const now=gNow(),old=$('#ft'),x=old?old.scrollLeft:0,y=$('#pc').scrollTop;
@@ -652,13 +681,17 @@ async function openFleet(){navStack=[openMenu,()=>{}];sel=null;cur=null;rf=null;
   const c='padding:5px 7px;border:1px solid #8886;white-space:nowrap;text-align:right';
   const o=R.find(o=>o.b.rid+'|'+o.b.n==FS);let h='';
   if(o){const{b,v}=o,done=b.t.filter(t=>t[1]<=now).length,br=fBr(b,now);
-   h=`<div style="border:1px solid #8886;padding:8px;margin-bottom:6px"><b>${v?'Mašina '+E(v.n):'Mašina neatpažinta'} · maršrutas ${E(b.r)} · grafikas ${E(b.n)}</b><br>Pradžia: ${tm(b.t[0][0])} · Pabaiga: ${tm(b.t[b.t.length-1][1])}<br>Reisai pagal grafiką: ${done} / ${b.t.length}<br>${br?'Artimiausia atstova: '+tm(br.a)+'–'+tm(br.z)+' ('+br.w+' min)':'Daugiau ilgesnių atstovų nėra'}${fLine(b,now)}${v?`<button class="chip" data-k="${E(v.t+v.n)}" onclick="showHist(this)">🕘 Šios dienos istorija</button>`:''}</div>`}
-  const head=['Marš.','Graf.','Gar. nr.','Būsena','Nuokr.','Reisai','Atstova'].map(t=>`<th style="${c}">${t}</th>`).join('');
-  const rows=R.map(({b,v})=>{const id=b.rid+'|'+b.n,br=fBr(b,now),d=v&&v.d;
-   return`<tr data-f="${E(id)}" style="${id==FS?'background:#8b7cf655':''}"><td style="${c}"><b>${E(b.r)}</b></td><td style="${c}">${E(b.n)}</td><td style="${c}">${v?E(v.n):'–'}</td><td style="${c}">${v?Math.round(v.s||0)+' km/h':'nėra'}</td><td style="${c};color:${d==null?'inherit':dcol(d)}">${d==null?'':(d>0?'−':d<0?'+':'')+ds(d)}</td><td style="${c}">${b.t.filter(t=>t[1]<=now).length} / ${b.t.length}</td><td style="${c}">${br?(br.a<=now?'☕ iki '+tm(br.z):tm(br.a)+' ('+br.w+')'):''}</td></tr>`}).join('');
+   h=`<div style="border:1px solid #8886;padding:8px;margin-bottom:6px"><b>${v?'Mašina '+E(v.n):'Mašina neatpažinta'} · maršrutas ${E(b.r)} · grafikas ${E(b.n)}</b><br>Pradžia: ${tm(b.t[0][0])} · Pabaiga: ${tm(b.t[b.t.length-1][1])}<br>Reisai pagal grafiką: ${done} / ${b.t.length}<br>Trukmė pagal grafiką: ${fDur(b.t[b.t.length-1][1]-b.t[0][0])}<br>Pietūs ir atstovos 20+ min: ${b.t.slice(1).map((t,i)=>({a:b.t[i][1],z:t[0]})).filter(q=>q.z-q.a>=1200).map(q=>tm(q.a)+'–'+tm(q.z)+' ('+Math.round((q.z-q.a)/60)+')').join(', ')||'nėra'}<br>${v?`Numeris: ${E(PL[v.t+v.n]||'nežinomas')} · ${E(parkas(v.t,v.n)||'parkas nežinomas')}<br>Signalas: ${fSig(v)}<br>`:''}${br?'Artimiausia atstova: '+tm(br.a)+'–'+tm(br.z)+' ('+br.w+' min)':'Daugiau ilgesnių atstovų nėra'}${fLine(b,now)}${v?(FC[FS]?FC[FS].h:'<div class="mu">Skaičiuojamas faktas…</div>'):''}${v?`<button class="chip" data-k="${E(v.t+v.n)}" onclick="showHist(this)">🕘 Šios dienos istorija</button>`:''}</div>`}
+  const head=['Marš.','Graf.','Gar. nr.','Būsena','Nuokr.','Reisai','Atstova','Valst. nr.','Parkas','Signalas'].map(t=>`<th style="${c}">${t}</th>`).join('');
+  const chips=`<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:6px">${['',...new Set(R.map(o=>o.b.r))].map(r=>`<button class="chip${r==FR?' sel':''}" data-r="${E(r)}">${r?E(r):'Visi'}</button>`).join('')}</div>`;
+  const L2=R.filter(o=>!FR||o.b.r==FR),rows=L2.map(({b,v},n)=>{const top=n&&L2[n-1].b.r!=b.r?'border-top:3px solid #888;':'';const id=b.rid+'|'+b.n,br=fBr(b,now),d=v&&v.d;
+   return`<tr data-f="${E(id)}" style="${top}${id==FS?'background:#8b7cf655':''}"><td style="${c}"><b>${E(b.r)}</b></td><td style="${c}">${E(b.n)}</td><td style="${c}">${v?E(v.n):'–'}</td><td style="${c}">${v?fStand(v):'nėra'}</td><td style="${c};color:${d==null?'inherit':dcol(d)}">${d==null?'':(d>0?'−':d<0?'+':'')+ds(d)}</td><td style="${c}">${b.t.filter(t=>t[1]<=now).length} / ${b.t.length}</td><td style="${c}">${br?(br.a<=now?'☕ iki '+tm(br.z):tm(br.a)+' ('+br.w+')'):''}</td><td style="${c}">${v?E(PL[v.t+v.n]||''):''}</td><td style="${c}">${v?E(parkas(v.t,v.n)||''):''}</td><td style="${c}">${fSig(v)}</td></tr>`}).join('');
   if($('#pc .dest small'))$('#pc .dest small').textContent='Grafikų kelyje: '+R.length;
-  $('#fl').innerHTML=h+`<div id="ft" style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:13px"><tr>${head}</tr>${rows||'<tr><td colspan="7">Šiuo metu grafikų kelyje nėra.</td></tr>'}</table></div>`;
+  $('#fl').innerHTML=h+chips+`<div id="ft" style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:13px"><tr>${head}</tr>${rows||'<tr><td colspan="7">Šiuo metu grafikų kelyje nėra.</td></tr>'}</table></div>`;
+  if(o&&o.v&&!(FC[FS]&&(FC[FS].busy||Date.now()-FC[FS].at<60000))){const id=FS,q=FC[id]=Object.assign(FC[id]||{h:'<div class="mu">Skaičiuojamas faktas…</div>'},{busy:1});
+   fFact(o).catch(()=>'<div class="mu">Fakto gauti nepavyko.</div>').then(z=>{Object.assign(q,{h:z,at:Date.now(),busy:0});if(FS==id)show()})}
   $('#ft').scrollLeft=x;$('#pc').scrollTop=y;
+  $('#fl').querySelectorAll('[data-r]').forEach(el=>el.onclick=()=>{FR=el.dataset.r;show()});
   $('#fl').querySelectorAll('[data-f]').forEach(el=>el.onclick=()=>{FS=el.dataset.f;const o=R.find(o=>o.b.rid+'|'+o.b.n==FS);rl.clearLayers();sel=o&&o.v?key(o.v):null;draw();if(o&&o.v)map.panTo([o.v.y,o.v.x]);show();$('#pc').scrollTop=0})};
  const T=setInterval(show,10000);show()}
 function openMenu(){sel=null;cur=null;rf=null;follow=0;navStack=[];rl.clearLayers();draw();
